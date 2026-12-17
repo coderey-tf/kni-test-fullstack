@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\Orders\CancelRemainingOrderItemsAction;
 use App\Actions\Orders\ProcessPartialRefundAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Orders\CancelRemainingItemsRequest;
 use App\Http\Requests\Orders\PartialRefundRequest;
 use App\Models\Order;
 use DomainException;
@@ -46,6 +48,29 @@ class OrderController extends Controller
 
             return response()->json([
                 'message' => 'Partial refund berhasil diproses.',
+                'data' => $updatedOrder,
+            ]);
+        } catch (DomainException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], 409);
+        }
+    }
+
+    public function cancelRemaining(
+        CancelRemainingItemsRequest $request,
+        Order $order,
+        CancelRemainingOrderItemsAction $action
+    ): JsonResponse {
+        try {
+            $updatedOrder = $action->execute(
+                order: $order,
+                idempotencyKey: $request->validated('idempotency_key') ?? $request->header('Idempotency-Key'),
+                userId: $request->user()?->id,
+            );
+
+            return response()->json([
+                'message' => 'Sisa item yang belum dikirim berhasil dibatalkan.',
                 'data' => $updatedOrder,
             ]);
         } catch (DomainException $e) {
